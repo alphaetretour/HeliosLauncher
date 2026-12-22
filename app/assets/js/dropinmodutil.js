@@ -80,8 +80,12 @@ exports.addDropinMods = function(files, modsdir) {
     exports.validateDir(modsdir)
 
     for(let f of files) {
-        if(MOD_REGEX.exec(f.name) != null) {
-            fs.moveSync(f.path, path.join(modsdir, f.name))
+        // This launcher profile targets Fabric 26.4.1: only import JAR mods.
+        if(typeof f.name === 'string' && f.name.toLowerCase().endsWith('.jar') && MOD_REGEX.exec(f.name) != null) {
+            const destination = path.join(modsdir, path.basename(f.name))
+            if(!fs.existsSync(destination)) {
+                fs.copyFileSync(f.path, destination)
+            }
         }
     }
 
