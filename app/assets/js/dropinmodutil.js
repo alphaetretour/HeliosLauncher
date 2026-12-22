@@ -107,7 +107,7 @@ exports.addDropinMods = function(files, modsdir, protectedNames = []) {
  */
 exports.deleteDropinMod = async function(modsDir, fullName, protectedNames = []){
 
-    if(protectedNames.map(name => path.basename(name).toLowerCase()).includes(path.basename(fullName).replace(/\\.disabled$/, '').toLowerCase())) {
+    if(protectedNames.map(name => path.basename(name).toLowerCase()).includes(path.basename(fullName).replace(/\.disabled$/, '').toLowerCase())) {
         console.warn('Refusing to delete a required server mod:', fullName)
         return false
     }
@@ -136,7 +136,7 @@ exports.deleteDropinMod = async function(modsDir, fullName, protectedNames = [])
  */
 exports.toggleDropinMod = function(modsDir, fullName, enable, protectedNames = []){
 
-    if(protectedNames.map(name => path.basename(name).toLowerCase()).includes(path.basename(fullName).replace(/\\.disabled$/, '').toLowerCase())) {
+    if(protectedNames.map(name => path.basename(name).toLowerCase()).includes(path.basename(fullName).replace(/\.disabled$/, '').toLowerCase())) {
         return Promise.reject(new Error('Ce mod est obligatoire pour le serveur et ne peut pas être modifié.'))
     }
     return new Promise((resolve, reject) => {
