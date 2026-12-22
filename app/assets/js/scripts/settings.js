@@ -850,6 +850,27 @@ function _saveModConfiguration(modConf){
 
 let CACHE_SETTINGS_MODS_DIR
 let CACHE_DROPIN_MODS
+let CACHE_REQUIRED_MOD_NAMES = []
+
+/**
+ * Collect required mod filenames from the active server distribution.
+ */
+function collectRequiredModNames(modules, names = new Set()) {
+    for(const mdl of modules || []) {
+        const type = mdl.rawModule.type
+        if([Type.ForgeMod, Type.LiteMod, Type.LiteLoader, Type.FabricMod].includes(type) && mdl.getRequired().value) {
+            try {
+                names.add(path.basename(mdl.getPath()).toLowerCase())
+            } catch(err) {
+                console.warn('Unable to resolve required mod path.', err)
+            }
+        }
+        if(mdl.subModules && mdl.subModules.length > 0) {
+            collectRequiredModNames(mdl.subModules, names)
+        }
+    }
+    return [...names]
+}
 
 /**
  * Resolve any located drop-in mods for this server and
@@ -858,24 +879,26 @@ let CACHE_DROPIN_MODS
 async function resolveDropinModsForUI(){
     const serv = (await DistroAPI.getDistribution()).getServerById(ConfigManager.getSelectedServer())
     CACHE_SETTINGS_MODS_DIR = path.join(ConfigManager.getInstanceDirectory(), serv.rawServer.id, 'mods')
+    CACHE_REQUIRED_MOD_NAMES = collectRequiredModNames(serv.modules)
     CACHE_DROPIN_MODS = DropinModUtil.scanForDropinMods(CACHE_SETTINGS_MODS_DIR, serv.rawServer.minecraftVersion)
 
     let dropinMods = ''
 
     for(dropin of CACHE_DROPIN_MODS){
-        dropinMods += `<div id="${dropin.fullName}" class="settingsBaseMod settingsDropinMod" ${!dropin.disabled ? 'enabled' : ''}>
+        const isRequiredCollision = CACHE_REQUIRED_MOD_NAMES.includes(path.basename(dropin.name).toLowerCase())
+        dropinMods += `<div id="${dropin.fullName}" class="settingsBaseMod settingsDropinMod" ${!dropin.disabled ? 'enabled' : ''} ${isRequiredCollision ? 'protected' : ''}>
                     <div class="settingsModContent">
                         <div class="settingsModMainWrapper">
                             <div class="settingsModStatus"></div>
                             <div class="settingsModDetails">
                                 <span class="settingsModName">${dropin.name}</span>
                                 <div class="settingsDropinRemoveWrapper">
-                                    <button class="settingsDropinRemoveButton" remmod="${dropin.fullName}">${Lang.queryJS('settings.dropinMods.removeButton')}</button>
+                                    ${isRequiredCollision ? '<span class="settingsDropinProtectedLabel">Mod obligatoire</span>' : `<button class="settingsDropinRemoveButton" remmod="${dropin.fullName}">${Lang.queryJS('settings.dropinMods.removeButton')}</button>`}
                                 </div>
                             </div>
                         </div>
                         <label class="toggleSwitch">
-                            <input type="checkbox" formod="${dropin.fullName}" dropin ${!dropin.disabled ? 'checked' : ''}>
+                            <input type="checkbox" formod="${dropin.fullName}" dropin ${!dropin.disabled ? 'checked' : ''} ${isRequiredCollision ? 'disabled' : ''}>
                             <span class="toggleSwitchSlider"></span>
                         </label>
                     </div>
@@ -893,7 +916,7 @@ function bindDropinModsRemoveButton(){
     Array.from(sEls).map((v, index, arr) => {
         v.onclick = async () => {
             const fullName = v.getAttribute('remmod')
-            const res = await DropinModUtil.deleteDropinMod(CACHE_SETTINGS_MODS_DIR, fullName)
+            const res = await DropinModUtil.deleteDropinMod(CACHE_SETTINGS_MODS_DIR, fullName, CACHE_REQUIRED_MOD_NAMES)
             if(res){
                 document.getElementById(fullName).remove()
             } else {
@@ -920,7 +943,7 @@ function bindDropinModFileSystemButton(){
     fileInput.onchange = async () => {
         if(fileInput.files && fileInput.files.length > 0) {
             try {
-                DropinModUtil.addDropinMods(fileInput.files, CACHE_SETTINGS_MODS_DIR)
+                DropinModUtil.addDropinMods(fileInput.files, CACHE_SETTINGS_MODS_DIR, CACHE_REQUIRED_MOD_NAMES)
                 await reloadDropinMods()
             } catch(err) {
                 setOverlayContent('Import impossible', err.message, Lang.queryJS('settings.dropinMods.okButton'))
@@ -947,7 +970,7 @@ function bindDropinModFileSystemButton(){
         fsBtn.removeAttribute('drag')
         e.preventDefault()
 
-        DropinModUtil.addDropinMods(e.dataTransfer.files, CACHE_SETTINGS_MODS_DIR)
+        DropinModUtil.addDropinMods(e.dataTransfer.files, CACHE_SETTINGS_MODS_DIR, CACHE_REQUIRED_MOD_NAMES)
         await reloadDropinMods()
     }
 }
@@ -962,7 +985,7 @@ function saveDropinModConfiguration(){
         if(dropinUI != null){
             const dropinUIEnabled = dropinUI.hasAttribute('enabled')
             if(DropinModUtil.isDropinModEnabled(dropin.fullName) != dropinUIEnabled){
-                DropinModUtil.toggleDropinMod(CACHE_SETTINGS_MODS_DIR, dropin.fullName, dropinUIEnabled).catch(err => {
+                DropinModUtil.toggleDropinMod(CACHE_SETTINGS_MODS_DIR, dropin.fullName, dropinUIEnabled, CACHE_REQUIRED_MOD_NAMES).catch(err => {
                     if(!isOverlayVisible()){
                         setOverlayContent(
                             Lang.queryJS('settings.dropinMods.failedToggleTitle'),
