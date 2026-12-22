@@ -915,9 +915,21 @@ function bindDropinModsRemoveButton(){
  */
 function bindDropinModFileSystemButton(){
     const fsBtn = document.getElementById('settingsDropinFileSystemButton')
-    fsBtn.onclick = () => {
-        DropinModUtil.validateDir(CACHE_SETTINGS_MODS_DIR)
-        shell.openPath(CACHE_SETTINGS_MODS_DIR)
+    const fileInput = document.getElementById('settingsDropinFileInput')
+    fsBtn.onclick = () => fileInput.click()
+    fileInput.onchange = async () => {
+        if(fileInput.files && fileInput.files.length > 0) {
+            try {
+                DropinModUtil.addDropinMods(fileInput.files, CACHE_SETTINGS_MODS_DIR)
+                await reloadDropinMods()
+            } catch(err) {
+                setOverlayContent('Import impossible', err.message, Lang.queryJS('settings.dropinMods.okButton'))
+                setOverlayHandler(null)
+                toggleOverlay(true)
+            } finally {
+                fileInput.value = ''
+            }
+        }
     }
     fsBtn.ondragenter = e => {
         e.dataTransfer.dropEffect = 'move'
