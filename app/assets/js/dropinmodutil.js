@@ -75,13 +75,23 @@ exports.scanForDropinMods = function(modsDir, version) {
  * @param {FileList} files The files to add.
  * @param {string} modsDir The path to the mods directory.
  */
-exports.addDropinMods = function(files, modsdir) {
+exports.addDropinMods = function(files, modsdir, protectedNames = []) {
 
     exports.validateDir(modsdir)
 
     for(let f of files) {
-        if(MOD_REGEX.exec(f.name) != null) {
-            fs.moveSync(f.path, path.join(modsdir, f.name))
+        // This launcher profile targets Fabric 26.4.1: only import JAR mods.
+        if(typeof f.name === 'string' && f.name.toLowerCase().endsWith('.jar') && MOD_REGEX.exec(f.name) != null) {
+            const fileName = path.basename(f.name)
+            const protectedSet = new Set(protectedNames.map(name => path.basename(name).toLowerCase()))
+            if(protectedSet.has(fileName.toLowerCase())) {
+                console.warn('Skipped personal mod because its filename is reserved:', fileName)
+                continue
+            }
+            const destination = path.join(modsdir, fileName)
+            if(!fs.existsSync(destination)) {
+                fs.copyFileSync(f.path, destination)
+            }
         }
     }
 
@@ -95,7 +105,12 @@ exports.addDropinMods = function(files, modsdir) {
  * 
  * @returns {Promise.<boolean>} True if the mod was deleted, otherwise false.
  */
-exports.deleteDropinMod = async function(modsDir, fullName){
+exports.deleteDropinMod = async function(modsDir, fullName, protectedNames = []){
+
+    if(protectedNames.map(name => path.basename(name).toLowerCase()).includes(path.basename(fullName).replace(/\.disabled$/, '').toLowerCase())) {
+        console.warn('Refusing to delete a required server mod:', fullName)
+        return false
+    }
 
     const res = await ipcRenderer.invoke(SHELL_OPCODE.TRASH_ITEM, path.join(modsDir, fullName))
 
@@ -119,7 +134,11 @@ exports.deleteDropinMod = async function(modsDir, fullName){
  * @returns {Promise.<void>} A promise which resolves when the mod has
  * been toggled. If an IO error occurs the promise will be rejected.
  */
-exports.toggleDropinMod = function(modsDir, fullName, enable){
+exports.toggleDropinMod = function(modsDir, fullName, enable, protectedNames = []){
+
+    if(protectedNames.map(name => path.basename(name).toLowerCase()).includes(path.basename(fullName).replace(/\.disabled$/, '').toLowerCase())) {
+        return Promise.reject(new Error('Ce mod est obligatoire pour le serveur et ne peut pas être modifié.'))
+    }
     return new Promise((resolve, reject) => {
         const oldPath = path.join(modsDir, fullName)
         const newPath = path.join(modsDir, enable ? fullName.substring(0, fullName.indexOf(DISABLED_EXT)) : fullName + DISABLED_EXT)
