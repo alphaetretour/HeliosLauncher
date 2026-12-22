@@ -146,8 +146,10 @@
                     </div>
                 </div>
                 <div id="settingsDropinModsContainer">
-                    <div class="settingsModsHeader"><%- lang('settings.dropinMods') %></div>
-                    <button id="settingsDropinFileSystemButton"><%- lang('settings.addMods') %> <span id="settingsDropinRefreshNote"><%- lang('settings.dropinRefreshNote') %></span></button>
+                    <div class="settingsModsHeader">Mods personnels</div>
+                    <div class="settingsDropinInfo">Minecraft 26.4.1 · Fabric — Ajoutez vos mods personnels ici. Les mods obligatoires du serveur restent gérés par le launcher.</div>
+                    <input id="settingsDropinFileInput" type="file" accept=".jar" multiple style="display:none;">
+                    <button id="settingsDropinFileSystemButton" type="button">Importer des mods .jar <span id="settingsDropinRefreshNote">Redémarrage du jeu nécessaire</span></button>
                     <div id="settingsDropinModsContent">
                         
                     </div>
